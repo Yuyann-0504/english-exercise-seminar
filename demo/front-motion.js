@@ -71,9 +71,7 @@ function isLateralMovement(m, baseline) {
   return footSpreadGain(m, baseline) >= 0.25 && hipShift >= 0.12;
 }
 
-export function classify(m, baseline, grounded) {
-  if (!m || !baseline) return null;
-  if (sideStatus(m, baseline).ok) return 1;
+function lungeChecks(m, baseline, grounded) {
   const bentKnee = Math.min(m.left, m.right);
   const straightKnee = Math.max(m.left, m.right);
   const hipShift = Math.abs(m.hipX - baseline.hipX) / baseline.scale;
@@ -86,13 +84,54 @@ export function classify(m, baseline, grounded) {
   const feetNearFloor = grounded ||
     (Math.min(leftFootDelta, rightFootDelta) <= 0.12 &&
      Math.max(leftFootDelta, rightFootDelta) <= 0.20);
-  if (feetNearFloor && (steppedSideways || shiftedInWideStance) &&
-      bentKnee <= 145 && straightKnee >= 150 && m.asym >= 17 &&
-      m.tilt < C.lungeMaxTilt) return 2;
+  const passed = [steppedSideways || shiftedInWideStance, bentKnee <= 145, straightKnee >= 150,
+    m.asym >= 17, m.tilt < C.lungeMaxTilt, feetNearFloor];
+  return {passed, bentKnee, straightKnee, spread, hipShift, steppedSideways, shiftedInWideStance, feetNearFloor, leftFootDelta, rightFootDelta};
+}
+
+function lungeRows(m, baseline, grounded) {
+  const {passed, bentKnee, straightKnee, spread, hipShift, steppedSideways, shiftedInWideStance, feetNearFloor, leftFootDelta, rightFootDelta} = lungeChecks(m, baseline, grounded);
+  const ratio = (value, limit) => `${value.toFixed(2)} / ${limit.toFixed(2)}`;
+  const degrees = value => `${value.toFixed(1)}°`;
+  return [
+    {ok:passed[0], label:'横への踏み込み',
+      detail:`足幅の増加 ${ratio(spread, 0.25)}・腰の横移動 ${ratio(hipShift, 0.16)}。広い足幅から始める場合は足幅 ${ratio(m.footSpan / baseline.scale, 1.15)}・腰移動 ${ratio(hipShift, 0.27)}（すべて胴の長さ比）`},
+    {ok:passed[1], label:'踏み込んだ側の膝', detail:`${degrees(bentKnee)}（145°以下）`},
+    {ok:passed[2], label:'反対側の膝', detail:`${degrees(straightKnee)}（150°以上）`},
+    {ok:passed[3], label:'左右の膝の差', detail:`${degrees(m.asym)}（17°以上）`},
+    {ok:passed[4], label:'上体の傾き', detail:`${degrees(m.tilt)}（${C.lungeMaxTilt}°未満）`},
+    {ok:passed[5], label:'着地時の足首との高さの差',
+      detail:`左右 ${leftFootDelta.toFixed(2)}・${rightFootDelta.toFixed(2)}（片足0.12以下、もう片足0.20以下が目安。胴の長さ比）`}
+  ];
+}
+
+export function diagnoseLunge(points, aspect, state, jump, now, result, mode) {
+  if (mode === 'waiting') return {message:'回答済みです。次に進む操作を待っています。', held:0, rows:[]};
+  const m = measure(points, aspect);
+  if (!m) return {message:'全身を認識できていません。肩から両足首まで画面に入れてください。', held:0, rows:[]};
+  if (!state.armed && result.index !== 2) {
+    return {message:'判定準備中です。両足を通常の幅に戻し、まっすぐ立ってください。', held:0, rows:[]};
+  }
+  const rows = lungeRows(m, state.baseline, jump?.grounded === true);
+  const held = result.index === 2 ? C.holdMs :
+    state.candidate === '2' ? Math.min(C.holdMs, now - state.since) : 0;
+  const missing = rows.filter(row => !row.ok).map(row => row.label);
+  const message = result.index === 2 ? 'C：サイドランジを認識しました。' :
+    missing.length ? '未達：' + missing.join('、') :
+    held > 0 ? '条件OK。その姿勢をキープしてください。' :
+    '姿勢の条件OK。別の動作の直後は、いったん直立してから試してください。';
+  return {message, held, rows};
+}
+
+export function classify(m, baseline, grounded) {
+  if (!m || !baseline) return null;
+  if (sideStatus(m, baseline).ok) return 1;
+  if (lungeChecks(m, baseline, grounded).passed.every(Boolean)) return 2;
 
   if (!grounded) return null;
 
   const drop = (m.hip - baseline.hip) / baseline.scale;
+  const straightKnee = Math.max(m.left, m.right);
   const bothKneesBent = straightKnee < C.squatKnee ||
     (straightKnee < C.squatDropMaxKnee && drop > C.squatDrop);
   if (!isLateralMovement(m, baseline) && m.tilt < C.squatMaxTilt &&
