@@ -74,17 +74,23 @@ function isLateralMovement(m, baseline) {
 export function classify(m, baseline, grounded) {
   if (!m || !baseline) return null;
   if (sideStatus(m, baseline).ok) return 1;
-  if (!grounded) return null;
-
   const bentKnee = Math.min(m.left, m.right);
   const straightKnee = Math.max(m.left, m.right);
   const hipShift = Math.abs(m.hipX - baseline.hipX) / baseline.scale;
   const spread = footSpreadGain(m, baseline);
   const steppedSideways = spread >= 0.25 && hipShift >= 0.16;
   const shiftedInWideStance = m.footSpan / baseline.scale >= 1.15 && hipShift >= 0.27;
-  if ((steppedSideways || shiftedInWideStance) && bentKnee <= 135 &&
-      straightKnee >= 160 && m.asym >= 25 &&
+  // 横への踏み込みでは、正面映像上で片方の足首の高さが少しずれる。
+  const leftFootDelta = Math.abs(m.leftFoot - baseline.leftFoot) / baseline.scale;
+  const rightFootDelta = Math.abs(m.rightFoot - baseline.rightFoot) / baseline.scale;
+  const feetNearFloor = grounded ||
+    (Math.min(leftFootDelta, rightFootDelta) <= 0.12 &&
+     Math.max(leftFootDelta, rightFootDelta) <= 0.20);
+  if (feetNearFloor && (steppedSideways || shiftedInWideStance) &&
+      bentKnee <= 145 && straightKnee >= 150 && m.asym >= 17 &&
       m.tilt < C.lungeMaxTilt) return 2;
+
+  if (!grounded) return null;
 
   const drop = (m.hip - baseline.hip) / baseline.scale;
   const bothKneesBent = straightKnee < C.squatKnee ||
