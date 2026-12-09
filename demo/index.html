@@ -14,10 +14,6 @@
     }
       #practice-screen .guide-pose-image { width: 100%; height: 150px; object-fit: contain; background: white; }
     #practice-start[hidden] { display: none; }
-    .lunge-diagnostics ul { padding-left: 0; list-style: none; }
-    .lunge-diagnostics li { margin: 3px 0; padding: 3px 6px; }
-    .lunge-ok { background: #dcfce7; color: #14532d; }
-    .lunge-missing { background: #fee2e2; color: #7f1d1d; }
   </style>
 </head>
 <body>
@@ -109,12 +105,7 @@
         <div>
           <div id="practice-movement" class="choice"></div>
           <p id="practice-status"></p>
-          <p id="practice-feedback" role="status"></p><details class="b-diagnostics lunge-diagnostics" data-lunge-panel open>
-  <summary><strong>Cの判定チェック</strong></summary>
-  <p data-lunge-summary>カメラを起動し、全身を映してください。</p>
-  <div class="b-hold"><progress aria-label="サイドランジの保持時間" max="3000" value="0"></progress><strong data-lunge-time>0.0 / 3.0秒</strong></div>
-  <ul></ul>
-</details>
+          <p id="practice-feedback" role="status"></p>
         </div>
       </div>
       <button class="primary" id="practice-start" hidden>本番を始める</button>
@@ -146,12 +137,7 @@
         <div class="game-question-panel">
           <div id="word" class="word">library</div>
           <p class="instruction">正しい意味に対応する動作をしてください</p>
-          <div id="choices" class="choices"></div><details class="b-diagnostics lunge-diagnostics" data-lunge-panel open>
-  <summary><strong>Cの判定チェック</strong></summary>
-  <p data-lunge-summary>カメラを起動し、全身を映してください。</p>
-  <div class="b-hold"><progress aria-label="サイドランジの保持時間" max="3000" value="0"></progress><strong data-lunge-time>0.0 / 3.0秒</strong></div>
-  <ul></ul>
-</details><section id="b-diagnostics" class="b-diagnostics" aria-label="Bの判定チェック">
+          <div id="choices" class="choices"></div><section id="b-diagnostics" class="b-diagnostics" aria-label="Bの判定チェック">
               <h3>Bの判定チェック</h3>
               <p data-b-summary role="status" aria-live="polite">カメラを起動して全身を映してください</p>
               <div class="b-hold"><label for="b-hold-progress">3秒保持</label><progress id="b-hold-progress" data-b-progress max="3000" value="0"></progress><strong data-b-time>0.0 / 3.0秒</strong></div>
@@ -196,7 +182,7 @@
   </main>
 
   <script src="questions.js?v=seminar-demo-4"></script>
-  <script type="module" src="pose.js?v=demo-lunge-check"></script>
+  <script type="module" src="pose.js?v=demo-lunge-2"></script>
   <script type="module" src="main.js?v=seminar-demo-4"></script>
 </body>
 </html>

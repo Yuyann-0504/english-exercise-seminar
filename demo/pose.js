@@ -3,7 +3,7 @@ import { bothHandsRaised } from "./next-gesture.js?v=27";
 import { createStandingMonitor } from "./recovery.js?v=27";
 const standingMonitor = createStandingMonitor();
 let recoveryWaiting = false;
-import { createFrontMotionDetector, diagnoseLunge } from "./front-motion.js?v=demo-lunge-check";
+import { createFrontMotionDetector } from "./front-motion.js?v=demo-lunge-2";
 import { CONFIG } from "./motion-config.js?v=27";
 import { createJumpDetector } from "./jump.js?v=27";
 import {
@@ -274,35 +274,18 @@ function isGameActive() {
     document.getElementById("practice-screen")?.classList.contains("active");
 }
 let lastPoseAt=0, lastDiagnosticAt=-Infinity, lastDiagnostic=null;
-const lungePanels = Array.from(document.querySelectorAll('[data-lunge-panel]'));
-function renderLungeDiagnostic({message, held, rows}) {
-  for (const panel of lungePanels) {
-    panel.querySelector('[data-lunge-summary]').textContent = message;
-    panel.querySelector('progress').value = held;
-    panel.querySelector('[data-lunge-time]').textContent = `${(held / 1000).toFixed(1)} / 3.0秒`;
-    const items = rows.map(row => {
-      const item = document.createElement('li');
-      item.className = row.ok ? 'lunge-ok' : 'lunge-missing';
-      item.textContent = `${row.ok ? 'OK' : '未達'}｜${row.label}：${row.detail}`;
-      return item;
-    });
-    panel.querySelector('ul').replaceChildren(...items);
-  }
-}
-function showBDiagnostics(points=[],result={},mode='answer',force=false,jump=null) {
+function showBDiagnostics(points=[],result={},mode='answer',force=false) {
   const now=performance.now();
   if(!force && now-lastDiagnosticAt<100)return;
   lastDiagnosticAt=now;
   const state=frontDetector.getDiagnosticState();
   lastDiagnostic=diagnoseSide(points,(canvas.width||1280)/(canvas.height||720),state,now,result);
   renderSideDiagnostics(document.getElementById('b-diagnostics'),lastDiagnostic,mode);
-  if (isGameActive()) renderLungeDiagnostic(diagnoseLunge(points,(canvas.width||1280)/(canvas.height||720),state,jump,now,result,mode));
 }
 setInterval(()=>{
   if(isGameActive() && performance.now()-lastPoseAt>CONFIG.sideMaxFrameGapMs && lastDiagnostic) {
     const stale={...lastDiagnostic,held:0,rows:lastDiagnostic.rows.map(r=>({...r,status:'pending',value:'更新待ち'}))};
     renderSideDiagnostics(document.getElementById('b-diagnostics'),stale,'stale');
-    renderLungeDiagnostic({message:'カメラ映像の更新を待っています。',held:0,rows:[]});
   }
 },200);
 function reportExercise(active=false) {
@@ -338,7 +321,7 @@ function updateAnswerMotion(landmarks, fullBodyVisible, worldLandmarks) {
   }
   const result = frontDetector.sample(landmarks, now, jump, canvas.width / canvas.height, worldLandmarks);
   reportExercise(result.active === true);
-  showBDiagnostics(landmarks,result,'answer',result.index!==null,jump);
+  showBDiagnostics(landmarks,result,'answer',result.index!==null);
   document.getElementById("motion-metrics").textContent = result.metrics || "";
   if (result.index === null) {
     setMotionStatus(`動作認識：${result.message}`);
